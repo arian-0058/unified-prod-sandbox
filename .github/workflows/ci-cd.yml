@@ -23,8 +23,8 @@ jobs:
 
       - name: Install Python dependencies and linters
         run: |
-          pip install --no-cache-dir -r app/flask/requirements.txt
-          pip install --no-cache-dir flake8 pytest ansible-core
+          pip install -r app/flask/requirements.txt
+          pip install flake8 pytest ansible-core
           ansible-galaxy collection install ansible.posix community.general
 
       - name: Lint Python code with Flake8
