@@ -73,13 +73,15 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Run Trivy image scan (fail on CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: sandbox-flask:ci-scan
-          format: table
-          exit-code: "1"
-          ignore-unfixed: true
-          severity: CRITICAL
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            ghcr.io/aquasecurity/trivy:latest image \
+            --format table \
+            --exit-code 1 \
+            --ignore-unfixed \
+            --severity CRITICAL \
+            sandbox-flask:ci-scan
 
   build-and-push:
     name: Stage 3 - Build & Push to Docker Hub
