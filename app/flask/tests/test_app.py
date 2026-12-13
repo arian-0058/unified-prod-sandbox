@@ -51,6 +51,7 @@ def test_list_items_cache_hit(client):
     assert response.headers.get("X-Cache") == "HIT"
     assert response.get_json()["source"] == "cache"
 
+
 def test_create_item_requires_title(client):
     response = client.post("/api/items", json={"url": "https://example.com"})
     assert response.status_code == 400
