@@ -10,3 +10,4 @@ ansible/target-node/id_*
 *.log
 .DS_Store
 !app/mariadb/init-exporter.sql
+**/id_ed25519
