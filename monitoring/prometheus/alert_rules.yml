@@ -1,0 +1,89 @@
+groups:
+  - name: availability_alerts
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.job }} is DOWN"
+          description: "Target {{ $labels.instance }} (job {{ $labels.job }}) has been unreachable for more than 30 seconds."
+
+      - alert: DatabaseDown
+        expr: mysql_up == 0 or redis_up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Database service is DOWN ({{ $labels.job }})"
+          description: "Database exporter {{ $labels.job }} reports the database instance is unreachable."
+
+  - name: application_performance_alerts
+    rules:
+      - alert: High5xxErrorRate
+        expr: |
+          (
+            sum(rate(flask_http_request_total{status=~"5.."}[2m]))
+            /
+            clamp_min(sum(rate(flask_http_request_total[2m])), 0.001)
+          ) > 0.05
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High HTTP 5xx error rate on Flask API"
+          description: "More than 5% of Flask HTTP requests returned 5xx errors over the last 2 minutes."
+
+      - alert: HighResponseLatency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(flask_http_request_duration_seconds_bucket[5m]))
+          ) > 1.0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High P95 latency on Flask API"
+          description: "P95 response latency exceeded 1 second (current value: {{ $value | printf \"%.2f\" }}s)."
+
+  - name: infrastructure_resource_alerts
+    rules:
+      - alert: ContainerHighMemory
+        expr: |
+          (
+            container_memory_working_set_bytes{name=~"sandbox-.*"}
+            /
+            (container_spec_memory_limit_bytes{name=~"sandbox-.*"} > 0)
+          ) > 0.85
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} high memory usage"
+          description: "Container {{ $labels.name }} is using {{ $value | humanizePercentage }} of its mem_limit (OOM risk)."
+
+      - alert: LinuxNodeHighCPU
+        expr: |
+          100 - (avg(rate(node_cpu_seconds_total{job="target-node",mode="idle"}[2m])) * 100) > 85
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage on target-node"
+          description: "Linux target-node CPU usage is above 85% (current: {{ $value | printf \"%.1f\" }}%)."
+
+      - alert: LinuxNodeDiskSpaceLow
+        expr: |
+          (
+            node_filesystem_avail_bytes{job="target-node",mountpoint="/"}
+            /
+            node_filesystem_size_bytes{job="target-node",mountpoint="/"}
+          ) < 0.15
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Low disk space on target-node (/)"
+          description: "Available disk space on target-node root filesystem is below 15%."

@@ -199,6 +199,7 @@ services:
       - "9090:9090"
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
       - prometheus_data:/prometheus
     networks:
       - monitoring-net
@@ -252,6 +253,27 @@ services:
     networks:
       - monitoring-net
 
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: sandbox-alertmanager
+    restart: unless-stopped
+    mem_limit: 64m
+    env_file:
+      - .env
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.tmpl.yml:ro
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        sed -e "s|__TELEGRAM_BOT_TOKEN__|${TELEGRAM_BOT_TOKEN:-000000000:DUMMY}|g" \
+            -e "s|__TELEGRAM_CHAT_ID__|${TELEGRAM_CHAT_ID:-0}|g" \
+            /etc/alertmanager/alertmanager.tmpl.yml > /tmp/alertmanager.yml
+        exec /bin/alertmanager --config.file=/tmp/alertmanager.yml --storage.path=/alertmanager
+    ports:
+      - "9093:9093"
+    networks:
+      - monitoring-net
 
 volumes:
   db_data:

@@ -1,0 +1,25 @@
+global:
+  resolve_timeout: 2m
+
+route:
+  group_by: ["alertname", "severity"]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 2h
+  receiver: "telegram-notifications"
+
+receivers:
+  - name: "telegram-notifications"
+    telegram_configs:
+      - bot_token: "__TELEGRAM_BOT_TOKEN__"
+        chat_id: __TELEGRAM_CHAT_ID__
+        parse_mode: "HTML"
+        send_resolved: true
+        message: |
+          {{ if eq .Status "firing" }}🚨 <b>FIRING</b>{{ else }}✅ <b>RESOLVED</b>{{ end }}
+          <b>Alert:</b> {{ .CommonLabels.alertname }}
+          <b>Severity:</b> {{ .CommonLabels.severity }}
+          {{ range .Alerts }}
+          • <b>Summary:</b> {{ .Annotations.summary }}
+          • <b>Details:</b> {{ .Annotations.description }}
+          {{ end }}
