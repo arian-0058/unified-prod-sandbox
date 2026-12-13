@@ -1,0 +1,11 @@
+.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.sql
+*.sql.gz
+ansible/target-node/id_*
+*.log
+.DS_Store

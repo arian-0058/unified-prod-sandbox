@@ -1,0 +1,119 @@
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: sandbox-nginx
+    restart: unless-stopped
+    mem_limit: 64m
+    ports:
+      - "80:80"
+    volumes:
+      - ./app/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      flask-app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/stub_status || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - frontend-net
+      - monitoring-net
+
+  flask-app:
+    build:
+      context: ./app/flask
+      dockerfile: Dockerfile
+    container_name: sandbox-flask
+    restart: unless-stopped
+    mem_limit: 128m
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=mariadb
+      - DB_PORT=3306
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - frontend-net
+      - backend-net
+      - monitoring-net
+
+  mariadb:
+    image: mariadb:11.4
+    container_name: sandbox-mariadb
+    restart: unless-stopped
+    mem_limit: 256m
+    command:
+      - --innodb-buffer-pool-size=64M
+      - --max-connections=50
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    env_file:
+      - .env
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    networks:
+      - backend-net
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: sandbox-redis
+    restart: unless-stopped
+    mem_limit: 64m
+    command: ["redis-server", "--maxmemory", "32mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    networks:
+      - backend-net
+
+  db-backup:
+    build:
+      context: ./app/backup
+      dockerfile: Dockerfile
+    container_name: sandbox-db-backup
+    restart: unless-stopped
+    mem_limit: 32m
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=mariadb
+    volumes:
+      - db_backups:/backups
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      - backend-net
+
+volumes:
+  db_data:
+  db_backups:
+
+networks:
+  frontend-net:
+    driver: bridge
+  backend-net:
+    driver: bridge
+    internal: true
+  monitoring-net:
+    driver: bridge
