@@ -1,0 +1,8 @@
+---
+- name: Harden Linux Target Node and Deploy Node Exporter
+  hosts: linux_targets
+  become: true
+
+  roles:
+    - role: base_security
+    - role: node_monitoring

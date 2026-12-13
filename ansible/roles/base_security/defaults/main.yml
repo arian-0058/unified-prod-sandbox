@@ -1,0 +1,12 @@
+---
+admin_user: devops
+ssh_public_key_path: "{{ playbook_dir }}/target-node/id_ed25519.pub"
+ssh_port: 22
+ssh_password_auth: "no"
+ssh_permit_root_login: "prohibit-password"
+ufw_allowed_ports:
+  - "22"
+  - "9100"
+fail2ban_bantime: "10m"
+fail2ban_findtime: "10m"
+fail2ban_maxretry: 5

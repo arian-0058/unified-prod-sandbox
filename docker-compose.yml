@@ -104,7 +104,22 @@ services:
         condition: service_healthy
     networks:
       - backend-net
-
+  target-node:
+    build:
+      context: ./ansible/target-node
+      dockerfile: Dockerfile
+    container_name: sandbox-target-node
+    hostname: target-node
+    restart: unless-stopped
+    privileged: true
+    cgroup: host
+    mem_limit: 192m
+    ports:
+      - "22022:22"
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    networks:
+      - monitoring-net
 volumes:
   db_data:
   db_backups:
