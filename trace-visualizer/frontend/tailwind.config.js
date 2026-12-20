@@ -4,7 +4,9 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        mono: ["JetBrains Mono", "Fira Code", "ui-monospace", "SFMono-Regular", "monospace"]
+        sans: ["Inter", "Vazirmatn", "system-ui", "sans-serif"],
+        fa: ["Vazirmatn", "Inter", "system-ui", "sans-serif"],
+        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"]
       }
     }
   },

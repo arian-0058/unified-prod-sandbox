@@ -34,23 +34,36 @@ function getStrokeColor(status) {
     case "error":
       return "#f43f5e";
     case "skipped":
-      return "#334155";
+      return "#27272a";
     default:
-      return "#475569";
+      return "#3f3f46";
   }
 }
 
-function getNodeBorderClass(status, isSelected) {
-  const ring = isSelected ? "ring-2 ring-cyan-400 ring-offset-2 ring-offset-slate-950" : "";
+function getTopBarColor(status) {
   switch (status) {
     case "ok":
-      return `border-emerald-500/70 bg-emerald-950/30 ${ring}`;
+      return "bg-emerald-500";
     case "error":
-      return `border-rose-500 bg-rose-950/40 shadow-[0_0_24px_rgba(244,63,94,0.35)] ${ring}`;
+      return "bg-rose-500";
     case "skipped":
-      return `border-slate-800 bg-slate-900/40 opacity-45 ${ring}`;
+      return "bg-zinc-800";
     default:
-      return `border-slate-700 bg-slate-900/80 ${ring}`;
+      return "bg-zinc-700";
+  }
+}
+
+function getNodeCardClass(status, isSelected) {
+  const selected = isSelected ? "ring-1 ring-zinc-200 border-zinc-400" : "";
+  switch (status) {
+    case "ok":
+      return `border-zinc-700 bg-[#131317] ${selected}`;
+    case "error":
+      return `border-rose-500/80 bg-[#1a1114] ${selected}`;
+    case "skipped":
+      return `border-zinc-800/80 bg-[#101013] opacity-45 ${selected}`;
+    default:
+      return `border-zinc-800 bg-[#131317] ${selected}`;
   }
 }
 
@@ -61,46 +74,24 @@ function buildPacketSequence(traceData) {
   const nodesMap = Object.fromEntries((traceData.nodes || []).map((n) => [n.id, n]));
   const c = NODE_COORDS;
 
-  // Connection Refused / Timeout (Client -> Nginx)
   if (!code && status === "error") {
     return {
       color: "#f43f5e",
       stopWithPulse: true,
-      points: [
-        c.client,
-        { x: (c.client.x + c.nginx.x) / 2, y: c.client.y }
-      ]
+      points: [c.client, { x: (c.client.x + c.nginx.x) / 2, y: c.client.y }]
     };
   }
-
-  // 429 Rate Limited at Nginx
   if (code === 429) {
-    return {
-      color: "#f43f5e",
-      stopWithPulse: true,
-      points: [c.client, c.nginx]
-    };
+    return { color: "#f43f5e", stopWithPulse: true, points: [c.client, c.nginx] };
   }
-
-  // 502 / 504 / 500 at Nginx -> Flask or Flask
   if (code === 502 || code === 504 || code === 500) {
     const endPoint =
       code === 502 ? { x: (c.nginx.x + c.flask.x) / 2, y: c.nginx.y } : c.flask;
-    return {
-      color: "#f43f5e",
-      stopWithPulse: true,
-      points: [c.client, c.nginx, endPoint]
-    };
+    return { color: "#f43f5e", stopWithPulse: true, points: [c.client, c.nginx, endPoint] };
   }
-
-  // 503 Dependency Error (Redis or MariaDB)
   if (code === 503) {
     if (nodesMap.redis?.status === "error") {
-      return {
-        color: "#f43f5e",
-        stopWithPulse: true,
-        points: [c.client, c.nginx, c.flask, c.redis]
-      };
+      return { color: "#f43f5e", stopWithPulse: true, points: [c.client, c.nginx, c.flask, c.redis] };
     }
     return {
       color: "#f43f5e",
@@ -108,8 +99,6 @@ function buildPacketSequence(traceData) {
       points: [c.client, c.nginx, c.flask, c.redis, c.flask, c.mariadb]
     };
   }
-
-  // Healthy 200 OK
   if (cache === "HIT") {
     return {
       color: "#10b981",
@@ -117,7 +106,6 @@ function buildPacketSequence(traceData) {
       points: [c.client, c.nginx, c.flask, c.redis, c.flask, c.nginx, c.client]
     };
   }
-
   if (cache === "MISS") {
     return {
       color: "#f59e0b",
@@ -125,8 +113,6 @@ function buildPacketSequence(traceData) {
       points: [c.client, c.nginx, c.flask, c.redis, c.flask, c.mariadb, c.flask, c.nginx, c.client]
     };
   }
-
-  // force_db (BYPASS)
   return {
     color: "#10b981",
     stopWithPulse: false,
@@ -134,14 +120,14 @@ function buildPacketSequence(traceData) {
   };
 }
 
-export default function TopologyMap({ traceData, runKey, selectedNodeId, onSelectNode }) {
+export default function TopologyMap({ traceData, runKey, selectedNodeId, onSelectNode, t }) {
   const nodesMap = useMemo(() => {
     const defaults = {
       client: { id: "client", label: "Client (Probe)", status: "idle", latency_ms: null },
-      nginx: { id: "nginx", label: "Nginx (:80)", status: "idle", latency_ms: null },
-      flask: { id: "flask", label: "Flask (:5000)", status: "idle", latency_ms: null },
-      redis: { id: "redis", label: "Redis (:6379)", status: "idle", latency_ms: null },
-      mariadb: { id: "mariadb", label: "MariaDB (:3306)", status: "idle", latency_ms: null }
+      nginx: { id: "nginx", label: "Nginx :80", status: "idle", latency_ms: null },
+      flask: { id: "flask", label: "Flask :5000", status: "idle", latency_ms: null },
+      redis: { id: "redis", label: "Redis :6379", status: "idle", latency_ms: null },
+      mariadb: { id: "mariadb", label: "MariaDB :3306", status: "idle", latency_ms: null }
     };
     if (!traceData?.nodes) return defaults;
     const map = { ...defaults };
@@ -162,72 +148,59 @@ export default function TopologyMap({ traceData, runKey, selectedNodeId, onSelec
   const packet = useMemo(() => buildPacketSequence(traceData), [traceData]);
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 shadow-lg">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <section className="overflow-hidden rounded-lg border border-zinc-800 bg-[#111114]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-4 py-3">
         <div>
-          <h2 className="text-sm font-semibold tracking-wide text-slate-200">
-            Live Request Topology & Network Isolation
-          </h2>
-          <p className="text-xs text-slate-400">
-            Click any node to inspect live telemetry headers & SRE interview notes
-          </p>
+          <h2 className="text-sm font-semibold text-zinc-100">{t.topologyTitle}</h2>
+          <p className="mt-0.5 text-xs text-zinc-400">{t.topologySubtitle}</p>
         </div>
-        <div className="flex items-center gap-4 text-[11px] font-mono text-slate-400">
+        <div className="flex items-center gap-4 text-[11px] text-zinc-400">
           <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" /> HIT / Healthy
+            <span className="h-2 w-2 rounded-full bg-emerald-500" /> {t.legend.healthy}
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400" /> Cache MISS
+            <span className="h-2 w-2 rounded-full bg-amber-500" /> {t.legend.miss}
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Fault / Blocked
+            <span className="h-2 w-2 rounded-full bg-rose-500" /> {t.legend.fault}
           </span>
         </div>
       </div>
 
-      <div className="relative w-full overflow-x-auto">
-        <div className="relative min-w-[880px]">
-          <svg viewBox="0 0 900 370" className="h-[360px] w-full select-none">
-            <defs>
-              <filter id="packetGlow" x="-50%" y="-50%" width="200%" height="200%">
-                <feGaussianBlur stdDeviation="4" result="coloredBlur" />
-                <feMerge>
-                  <feMergeNode in="coloredBlur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
-            </defs>
-
-            {/* frontend-net dashed zone */}
+      {/* Network diagram always LTR so request flow stays intuitive */}
+      <div className="topology-grid relative w-full overflow-x-auto" dir="ltr">
+        <div className="relative min-w-[880px] py-2">
+          <svg viewBox="0 0 900 365" className="h-[355px] w-full select-none">
+            {/* frontend-net zone */}
             <rect
               x="220"
-              y="38"
+              y="36"
               width="405"
               height="294"
-              rx="14"
-              fill="rgba(14, 165, 233, 0.04)"
-              stroke="#0284c7"
-              strokeWidth="1.5"
-              strokeDasharray="6 6"
+              rx="8"
+              fill="rgba(255, 255, 255, 0.015)"
+              stroke="#3f3f46"
+              strokeWidth="1"
+              strokeDasharray="4 4"
             />
-            <text x="236" y="60" fill="#38bdf8" fontSize="11" fontFamily="monospace" fontWeight="600">
-              frontend-net (bridge)
+            <text x="234" y="56" fill="#a1a1aa" fontSize="11" fontFamily="JetBrains Mono, monospace">
+              frontend-net · bridge
             </text>
 
-            {/* backend-net (internal: true) dashed zone */}
+            {/* backend-net zone */}
             <rect
               x="660"
-              y="38"
+              y="36"
               width="225"
               height="294"
-              rx="14"
-              fill="rgba(168, 85, 247, 0.04)"
-              stroke="#9333ea"
-              strokeWidth="1.5"
-              strokeDasharray="6 6"
+              rx="8"
+              fill="rgba(255, 255, 255, 0.015)"
+              stroke="#52525b"
+              strokeWidth="1"
+              strokeDasharray="4 4"
             />
-            <text x="676" y="60" fill="#c084fc" fontSize="11" fontFamily="monospace" fontWeight="600">
-              backend-net (internal: true)
+            <text x="674" y="56" fill="#a1a1aa" fontSize="11" fontFamily="JetBrains Mono, monospace">
+              backend-net · internal
             </text>
 
             {/* Edges */}
@@ -246,29 +219,29 @@ export default function TopologyMap({ traceData, runKey, selectedNodeId, onSelec
                     x2={coords.x2}
                     y2={coords.y2}
                     stroke={stroke}
-                    strokeWidth={edge.status === "error" ? 3 : 2.5}
-                    strokeDasharray={isDashed ? "5 5" : undefined}
+                    strokeWidth={edge.status === "error" ? 2.5 : 2}
+                    strokeDasharray={isDashed ? "4 4" : undefined}
                     opacity={edge.status === "skipped" ? 0.35 : 0.9}
                   />
                   {edge.label && (
                     <g transform={`translate(${midX}, ${midY - 14})`}>
                       <rect
-                        x="-48"
-                        y="-10"
-                        width="96"
+                        x="-46"
+                        y="-9"
+                        width="92"
                         height="18"
-                        rx="4"
-                        fill="#0f172a"
-                        stroke={stroke}
+                        rx="3"
+                        fill="#09090b"
+                        stroke={edge.status === "error" ? "#f43f5e" : "#27272a"}
                         strokeWidth="1"
                       />
                       <text
                         x="0"
-                        y="2"
+                        y="3"
                         textAnchor="middle"
-                        fill={edge.status === "error" ? "#fda4af" : "#cbd5e1"}
+                        fill={edge.status === "error" ? "#fda4af" : "#d4d4d8"}
                         fontSize="10"
-                        fontFamily="monospace"
+                        fontFamily="JetBrains Mono, monospace"
                       >
                         {edge.label}
                       </text>
@@ -278,20 +251,19 @@ export default function TopologyMap({ traceData, runKey, selectedNodeId, onSelec
               );
             })}
 
-            {/* Animated Glowing Packet */}
+            {/* Animated Packet */}
             {packet && (
               <g key={`pkt-${runKey}`}>
                 <motion.circle
-                  r="8"
+                  r="6"
                   fill={packet.color}
-                  filter="url(#packetGlow)"
                   initial={{ cx: packet.points[0].x, cy: packet.points[0].y, opacity: 1 }}
                   animate={{
                     cx: packet.points.map((p) => p.x),
                     cy: packet.points.map((p) => p.y)
                   }}
                   transition={{
-                    duration: packet.points.length * 0.32,
+                    duration: packet.points.length * 0.3,
                     ease: "easeInOut"
                   }}
                 />
@@ -301,11 +273,11 @@ export default function TopologyMap({ traceData, runKey, selectedNodeId, onSelec
                     cy={packet.points[packet.points.length - 1].y}
                     fill="none"
                     stroke="#f43f5e"
-                    strokeWidth="2.5"
-                    initial={{ r: 8, opacity: 0 }}
-                    animate={{ r: [10, 26], opacity: [0.9, 0] }}
+                    strokeWidth="2"
+                    initial={{ r: 6, opacity: 0 }}
+                    animate={{ r: [8, 22], opacity: [0.85, 0] }}
                     transition={{
-                      delay: packet.points.length * 0.3,
+                      delay: packet.points.length * 0.28,
                       duration: 1.1,
                       repeat: Infinity,
                       ease: "easeOut"
@@ -315,7 +287,7 @@ export default function TopologyMap({ traceData, runKey, selectedNodeId, onSelec
               </g>
             )}
 
-            {/* Interactive Nodes via foreignObject */}
+            {/* Nodes */}
             {Object.entries(NODE_COORDS).map(([id, pos]) => {
               const node = nodesMap[id];
               const Icon = NODE_ICONS[id];
@@ -323,53 +295,50 @@ export default function TopologyMap({ traceData, runKey, selectedNodeId, onSelec
               const isSelected = selectedNodeId === id;
 
               return (
-                <foreignObject
-                  key={id}
-                  x={pos.x - 70}
-                  y={pos.y - 44}
-                  width="140"
-                  height="88"
-                >
+                <foreignObject key={id} x={pos.x - 70} y={pos.y - 44} width="140" height="88">
                   <button
                     type="button"
                     onClick={() => onSelectNode(node)}
-                    className={`flex h-full w-full flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-center transition-all hover:scale-[1.03] ${getNodeBorderClass(
+                    className={`relative flex h-full w-full flex-col justify-between overflow-hidden rounded-md border px-3 py-2.5 text-left transition-colors hover:border-zinc-500 ${getNodeCardClass(
                       node.status,
                       isSelected
                     )}`}
                   >
-                    <div className="mb-1 flex items-center gap-1.5">
+                    <span className={`absolute inset-x-0 top-0 h-0.5 ${getTopBarColor(node.status)}`} />
+
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="truncate text-xs font-semibold text-zinc-100">
+                        {node.label.replace(/[()]/g, "")}
+                      </span>
                       <Icon
-                        className={`h-4 w-4 ${
+                        className={`h-3.5 w-3.5 shrink-0 ${
                           isError
                             ? "text-rose-400"
                             : node.status === "ok"
                               ? "text-emerald-400"
-                              : "text-slate-400"
+                              : "text-zinc-500"
                         }`}
                       />
-                      <span className="text-xs font-semibold text-slate-100">{node.label}</span>
                     </div>
 
-                    <div className="font-mono text-[11px] text-slate-300">
-                      {node.latency_ms !== null && node.latency_ms !== undefined
-                        ? `${node.latency_ms} ms`
-                        : node.status === "skipped"
-                          ? "skipped"
+                    <div className="flex items-baseline justify-between">
+                      <span className="font-mono text-xs tabular-nums text-zinc-200">
+                        {node.latency_ms !== null && node.latency_ms !== undefined
+                          ? `${node.latency_ms} ms`
                           : "—"}
+                      </span>
+                      <span
+                        className={`font-mono text-[10px] uppercase tracking-wider ${
+                          isError
+                            ? "text-rose-400"
+                            : node.status === "ok"
+                              ? "text-emerald-400"
+                              : "text-zinc-500"
+                        }`}
+                      >
+                        {node.status}
+                      </span>
                     </div>
-
-                    <span
-                      className={`mt-1 rounded px-1.5 py-0.5 font-mono text-[10px] uppercase ${
-                        isError
-                          ? "bg-rose-500/20 text-rose-300"
-                          : node.status === "ok"
-                            ? "bg-emerald-500/20 text-emerald-300"
-                            : "bg-slate-800 text-slate-400"
-                      }`}
-                    >
-                      {node.status}
-                    </span>
                   </button>
                 </foreignObject>
               );
@@ -377,6 +346,6 @@ export default function TopologyMap({ traceData, runKey, selectedNodeId, onSelec
           </svg>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
