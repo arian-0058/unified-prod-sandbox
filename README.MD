@@ -1,4 +1,4 @@
-# 🚀 Unified Production Sandbox
+#  Unified Production Sandbox
 
 > 🌐 **زبان:** [English](README.en.md) | **فارسی**
 
