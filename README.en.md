@@ -1,4 +1,4 @@
-# 🚀 Unified Production Sandbox
+#  Unified Production Sandbox
 
 > 🌐 **Language:** **English** | [فارسی (Persian)](README.MD)
 
