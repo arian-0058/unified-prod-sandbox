@@ -1,30 +1,30 @@
-# 🚀 Unified Production Sandbox
+# Unified Production Sandbox
 
-> 🌐 **زبان:** [English](README.en.md) | **فارسی**
+> زبان: [English](README.en.md) | **فارسی**
 
 [![CI/CD Pipeline](https://github.com/arian-0058/unified-prod-sandbox/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/arian-0058/unified-prod-sandbox/actions/workflows/ci-cd.yml)
 ![Docker Compose](https://img.shields.io/badge/Docker%20Compose-16%20Containers-2496ED?style=flat-square&logo=docker&logoColor=white)
-![Ansible](https://img.shields.io/badge/Ansible-Hardened%20Linux-EE0000?style=flat-square&logo=ansible&logoColor=white)
+![Ansible](https://img.shields.io/badge/Ansible-Ubuntu%2022.04-EE0000?style=flat-square&logo=ansible&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-Metrics%20%26%20Alerts-E6522C?style=flat-square&logo=prometheus&logoColor=white)
 ![Grafana](https://img.shields.io/badge/Grafana-Provisioned%20Dashboards-F46800?style=flat-square&logo=grafana&logoColor=white)
 ![Loki](https://img.shields.io/badge/Loki-Centralized%20Logs-F5A800?style=flat-square&logo=grafana&logoColor=white)
 ![Trace Visualizer](https://img.shields.io/badge/Trace%20Visualizer-React%20%7C%20FastAPI-10B981?style=flat-square)
 
-یک بستر پروداکشن یکپارچه، سبک و آماده برای آزمایش‌های **DevOps، SRE و Chaos Engineering** که کل چرخه یک سرویس واقعی را در کنار هم اجرا می‌کند:
+یک آزمایشگاه محلی برای تمرین DevOps، SRE و تزریق خطا که بدون نیاز به سرور ابری یا سیستم سنگین، روی لپ‌تاپ معمولی اجرا می‌شود. کل پروژه شامل ۱۶ کانتینر با ایمیج‌های نسخه‌قفل‌شده و محدودیت حافظه (`mem_limit`) است و در حالت عادی زیر ۱ گیگابایت رم مصرف می‌کند.
 
-* **وب‌استک ۴ لایه‌ای** شامل Nginx، Flask با Gunicorn، MariaDB و Redis به همراه بکاپ خودکار Cron
-* **بصری‌ساز تعاملی ردیابی درخواست** با نام `trace-visualizer` برای ردیابی زنده مسیر درخواست، تزریق `X-Trace-ID`، نمایش انیمیشنی خطاها و همبستگی خودکار لاگ‌ها از Loki با رابط کاربری دوزبانه
-* **سرور لینوکسی واقعی** مبتنی بر Ubuntu 22.04 با `systemd` و SSH که توسط **Ansible** سخت‌سازی شده است
-* **استک کامل Observability** شامل Prometheus، Loki، Promtail، Grafana و Alertmanager با هشداردهی زنده در تلگرام
-* **پایپ‌لاین ۴ مرحله‌ای CI/CD** در GitHub Actions شامل Lint، تست واحد، اسکن امنیتی Trivy، ساخت ایمیج و Smoke Test
+اجزای اصلی این مخزن:
 
-تمامی **۱۶ کانتینر** پروژه با ایمیج‌های سبک و نسخه‌قفل‌شده، شبکه‌های ایزوله و محدودیت صریح حافظه (`mem_limit`) طراحی شده‌اند تا کل استک روی سیستم‌های ۸ گیگابایت رم با مصرف واقعی **زیر ۱ گیگابایت** در حالت عادی اجرا شود.
+* **وب‌استک و بکاپ:** Nginx، Flask با Gunicorn، MariaDB، Redis و یک کانتینر سبک Cron برای بکاپ‌گیری فشرده از دیتابیس.
+* **بصری‌ساز ردیابی درخواست (`trace-visualizer`):** یک ابزار تعاملی با FastAPI و React که درخواست‌های دارای `X-Trace-ID` را از طریق Nginx ارسال می‌کند، مسیر موفقیت یا خطا را زنده نشان می‌دهد و لاگ‌های مرتبط را از Loki می‌خواند. رابط کاربری آن هم فارسی و هم انگلیسی است.
+* **سرور لینوکسی سخت‌سازی‌شده:** یک کانتینر Ubuntu 22.04 با `systemd` و SSH که توسط Ansible پیکربندی و امن‌سازی می‌شود.
+* **مانیتورینگ و هشداردهی:** Prometheus، Loki، Promtail، Grafana و Alertmanager متصل به ربات تلگرام.
+* **پایپ‌لاین CI/CD:** یک ورک‌فلو ۴ مرحله‌ای در GitHub Actions شامل Flake8، Pytest، Hadolint، اسکن امنیتی Trivy، انتشار ایمیج و Smoke Test.
 
 ---
 
-## 🏗️ معماری سیستم و شبکه‌های ایزوله
+## معماری سیستم و ایزولاسیون شبکه
 
-ترافیک و دسترسی سرویس‌ها در **۳ شبکه مجزا** تفکیک شده‌اند. شبکه لایه داده با نام `backend-net` و تنظیم `internal: true` کاملاً از دسترسی مستقیم بیرونی ایزوله است و سرویس `trace-visualizer` با الگوی **Observer** صرفاً به `frontend-net` و `monitoring-net` متصل می‌شود:
+ترافیک سرویس‌ها در ۳ شبکه مجزا تفکیک شده است. شبکه دیتابیس (`backend-net`) با گزینه `internal: true` تنظیم شده تا هیچ دسترسی مستقیمی از بیرون به MariaDB و Redis وجود نداشته باشد. سرویس `trace-visualizer` هم با الگوی Observer فقط به `frontend-net` و `monitoring-net` متصل است.
 
 ```mermaid
 graph LR
@@ -80,30 +80,30 @@ graph LR
 
 ---
 
-## 📡 بصری‌ساز تعاملی ردیابی درخواست
+## بصری‌ساز ردیابی درخواست
 
-سرویس `trace-visualizer` روی پورت `8080` قرار دارد و بدون دسترسی مستقیم به شبکه داخلی دیتابیس‌ها، رفتار واقعی کل استک را از دید یک کلاینت واقعی شبیه‌سازی و تحلیل می‌کند:
+سرویس `trace-visualizer` روی پورت `8080` بالا می‌آید و مثل یک کلاینت واقعی به استک درخواست می‌فرستد تا رفتار لایه‌ها و لاگ‌ها را کنار هم ببینید:
 
-* **تزریق و ردیابی `X-Trace-ID`:** هر درخواست با شناسه یکتای `trc-<8-hex>` ارسال می‌شود و لاگ‌های متناظر آن در Nginx و Flask پس از ۱.۵ ثانیه به‌صورت خودکار از Loki خوانده و هایلایت می‌شوند.
-* **نقشه توپولوژی زنده:** نمایش مسیر حرکت پکت با رنگ سبز برای Cache HIT، نارنجی برای Cache MISS و قرمز پالس‌دار روی دقیق‌ترین یال یا نود خراب همراه با زمان پاسخ هر لایه به میلی‌ثانیه.
-* **پنل کالبدشکافی و تمرین کور:** با کلیک روی هر نود، هدرهای واقعی HTTP و راهنمای عیب‌یابی آن لایه نمایش داده می‌شود. در صورت بروز خطا، پنل Blind Debug به‌صورت پیش‌فرض بسته می‌ماند تا اول خودت خطا را تشخیص دهی و سپس دستورات واقعی ترمینال را ببینی.
-* **رابط کاربری دوزبانه:** پشتیبانی کامل از انگلیسی و فارسی با دکمه تغییر زبان در نوار بالا.
+* **ردیابی با `X-Trace-ID`:** برای هر درخواست یک هدر یکتا با فرمت `trc-<8-hex>` ساخته می‌شود که در لاگ‌های JSON مربوط به Nginx و Flask ثبت می‌گردد. پس از ۱.۵ ثانیه، لاگ‌های متناظر به‌صورت خودکار از Loki خوانده و هایلایت می‌شوند.
+* **نقشه زنده توپولوژی:** مسیر حرکت پکت را با رنگ سبز برای Cache HIT، نارنجی برای Cache MISS و قرمز روی دقیق‌ترین لایه خراب (`Conn Refused`، `429`، `502`، `504`، `503 Redis`، `503 MariaDB`) به همراه زمان پاسخ هر لایه نمایش می‌دهد.
+* **بررسی نودها و حالت تمرین کور (Blind Debug):** با کلیک روی هر نود می‌توانید هدرهای واقعی HTTP، تاخیر لایه و نکات عیب‌یابی را ببینید. هنگام بروز خطا، پنل Blind Debug بسته می‌ماند تا اول خودتان مشکل را حدس بزنید و بعد سراغ دستورات ترمینال بروید.
+* **رابط کاربری دوزبانه:** تغییر آنی بین فارسی و انگلیسی از نوار بالا که در `localStorage` ذخیره می‌شود.
 
-### راهنمای تست ۴ سناریوی آماده
+### ۴ سناریوی آماده برای تست
 
-| سناریو | رفتار مورد انتظار | هدف آموزشی |
+| سناریو | رفتار مورد انتظار | هدف تمرین |
 | :--- | :--- | :--- |
-| **Normal · Cache-Aside** | کلیک اول `MISS` و کوئری به MariaDB؛ کلیک دوم زیر ۱۵ ثانیه `HIT` مستقیم از Redis | درک دقیق الگوی Cache-Aside و تفاوت Latency کش و دیتابیس |
-| **Force DB** | دور زدن Redis و کوئری مستقیم به MariaDB | مقایسه مسیر مستقیم دیتابیس با مسیر کش‌شده |
-| **Burst Test · 429** | ارسال ۱۵ درخواست همزمان و مسدود شدن درخواست‌های اضافه در Nginx با کد `429` | تست عملی `limit_req` در Nginx پیش از رسیدن بار به اپلیکیشن |
-| **Slow Timeout · 504** | تأخیر ۶.۵ ثانیه‌ای Flask بیش از `proxy_read_timeout` پنج‌ثانیه‌ای Nginx | تولید واقعی `504 Gateway Timeout` و مشاهده آن در لاگ‌های Loki |
+| **Normal (Cache Aside)** | کلیک اول `MISS` و کوئری به MariaDB؛ کلیک دوم زیر ۱۵ ثانیه `HIT` مستقیم از Redis. | دیدن عملکرد Cache Aside و کاهش تاخیر با Redis. |
+| **Force DB** | دور زدن Redis و کوئری مستقیم به MariaDB. | مقایسه زمان پاسخ دیتابیس با حالت کش‌شده. |
+| **Burst Test (429)** | ارسال ۱۵ درخواست همزمان با `asyncio.gather` برای فعال شدن `limit_req` در Nginx. | تست عملی محدودیت نرخ درخواست در لایه لبه قبل از رسیدن بار به Flask. |
+| **Slow Timeout (504)** | ایجاد تاخیر ۶.۵ ثانیه‌ای در Flask که از `proxy_read_timeout` پنج‌ثانیه‌ای Nginx بیشتر است. | تولید واقعی خطای `504 Gateway Timeout` و ردیابی آن در Loki. |
 
-### پیش‌نمایش بصری‌ساز
+### تصاویر بصری‌ساز
 
-#### حالت سالم Cache MISS و جریان زنده لاگ‌های Loki — رابط فارسی
+#### رابط فارسی: حالت Cache MISS و لاگ زنده Loki
 ![Trace Visualizer Persian Cache MISS](docs/screenshots/08-trace-visualizer-fa-miss.png)
 
-#### تست رگباری 429 Too Many Requests و فعال شدن پنل تمرین کور
+#### تست رگباری ۴۲۹ و حالت تمرین کور
 ![Trace Visualizer Persian 429 Rate Limit and Blind Debug](docs/screenshots/09-trace-visualizer-fa-429-blind-debug.png)
 
 #### رابط انگلیسی بصری‌ساز
@@ -111,62 +111,62 @@ graph LR
 
 ---
 
-## 🧩 جدول سرویس‌ها، پورت‌ها و بودجه حافظه
+## سرویس‌ها، پورت‌ها و سقف حافظه
 
 | لایه | سرویس | ایمیج | سقف رم (`mem_limit`) | پورت محلی |
 | :--- | :--- | :--- | :---: | :---: |
 | **اپلیکیشن** | Nginx Reverse Proxy | `nginx:1.27-alpine` | `64 MB` | `80` |
-| **اپلیکیشن** | Flask API + Gunicorn | `python:3.12-slim` · Multi-stage, Non-root | `128 MB` | داخلی `5000` |
+| **اپلیکیشن** | Flask API (Gunicorn) | `python:3.12-slim` (Multi stage, Non root) | `128 MB` | داخلی `5000` |
 | **داده** | MariaDB | `mariadb:11.4` | `256 MB` | داخلی `3306` |
 | **داده** | Redis Cache | `redis:7.4-alpine` | `64 MB` | داخلی `6379` |
-| **داده** | DB Cron Backup | `alpine:3.20` + `mariadb-client` | `32 MB` | — |
+| **داده** | DB Cron Backup | `alpine:3.20` + `mariadb-client` | `32 MB` | ندارد |
 | **لینوکس / Ansible** | Linux Target Node | `geerlingguy/docker-ubuntu2204-ansible` | `192 MB` | `22022` |
-| **بصری‌سازی / Probe** | Trace Visualizer | `node:20-alpine` + `python:3.12-slim` · Non-root | `128 MB` | `8080` |
+| **بصری‌سازی** | Trace Visualizer | `node:20-alpine` + `python:3.12-slim` (Non root) | `128 MB` | `8080` |
 | **مانیتورینگ** | Prometheus | `prom/prometheus:v2.55.1` | `256 MB` | `9090` |
 | **مانیتورینگ** | Grafana | `grafana/grafana:11.2.2` | `192 MB` | `3000` |
 | **مانیتورینگ** | Loki + Promtail | `grafana/loki` و `promtail:3.1.1` | `192 MB` + `64 MB` | `3100` |
 | **مانیتورینگ** | Alertmanager | `prom/alertmanager:v0.27.0` | `64 MB` | `9093` |
-| **اکسپورترها** | cAdvisor + Nginx + MySQL + Redis Exporters | نسخه‌های سبک رسمی | `~224 MB` | داخلی / `8081` |
+| **اکسپورترها** | cAdvisor، Nginx، MySQL، Redis | ایمیج‌های سبک رسمی | `~224 MB` | داخلی / `8081` |
 
 ---
 
-## 📁 ساختار مخزن
+## ساختار مخزن
 
 ```text
 unified-prod-sandbox/
-├── .github/workflows/ci-cd.yml         # پایپ‌لاین ۴ مرحله‌ای شامل Lint، Pytest، Hadolint، Trivy و Smoke Test
+├── .github/workflows/ci-cd.yml         # پایپ‌لاین ۴ مرحله‌ای (Lint، Pytest، Hadolint، Trivy، Smoke)
 ├── ansible/
 │   ├── ansible.cfg                     # تنظیمات Ansible
 │   ├── site.yml                        # پلی‌بوک اصلی سخت‌سازی و نصب Node Exporter
 │   ├── inventory/hosts.ini             # تعریف target-node روی پورت 22022
 │   ├── roles/
 │   │   ├── base_security/              # کاربر غیر root، سخت‌سازی SSH، UFW و Fail2ban
-│   │   └── node_monitoring/            # نصب سرویس systemd برای Node Exporter
-│   └── target-node/Dockerfile          # سرور لینوکسی سبک Ubuntu 22.04 + systemd + SSH
+│   │   └── node_monitoring/            # سرویس systemd برای Node Exporter
+│   └── target-node/Dockerfile          # کانتینر Ubuntu 22.04 با systemd و SSH
 ├── app/
-│   ├── nginx/nginx.conf                # Reverse Proxy، تزریق X-Trace-ID، لاگ JSON، Rate Limit و /stub_status
-│   ├── mariadb/init-exporter.sql       # ساخت خودکار یوزر کم‌دسترسی برای اکسپورتر
-│   ├── flask/                          # API مدیریت آیتم‌ها، اندپوینت /api/trace، لاگ JSON و تست‌های Pytest
-│   └── backup/                         # کانتینر سبک Cron برای بکاپ‌گیری فشرده با نگهداری ۷ نسخه
+│   ├── nginx/nginx.conf                # Reverse Proxy، هدر X-Trace-ID، لاگ JSON، Rate Limit و /stub_status
+│   ├── mariadb/init-exporter.sql       # ساخت یوزر کم‌دسترسی برای اکسپورتر MySQL
+│   ├── flask/                          # API با الگوی Cache Aside، مسیر /api/trace، لاگ JSON و Pytest
+│   └── backup/                         # کانتینر Cron برای بکاپ فشرده با نگهداری ۷ روزه
 ├── trace-visualizer/
-│   ├── Dockerfile                      # Multi-Stage Build با کاربر Non-root و Healthcheck
+│   ├── Dockerfile                      # بیلد چندمرحله‌ای با کاربر غیر root و Healthcheck
 │   ├── backend/                        # موتور Probe با FastAPI، تحلیلگر خطا و کلاینت Loki
 │   └── frontend/                       # رابط کاربری دوزبانه با React، Tailwind و Framer Motion
 ├── monitoring/
-│   ├── prometheus/                     # اسکریپ ۷ تارگت و ۷ قانون هشداردهی
-│   ├── alertmanager/alertmanager.yml   # مسیریابی هشدارها به ربات تلگرام
+│   ├── prometheus/                     # ۷ تارگت اسکریپ و ۷ قانون هشدار
+│   ├── alertmanager/alertmanager.yml   # ارسال هشدارها به ربات تلگرام
 │   ├── loki/loki-config.yml            # موتور TSDB v13 با نگهداری ۴۸ ساعته
-│   ├── promtail/promtail-config.yml    # جمع‌آوری خودکار لاگ کانتینرها و پارس JSON لاگ Nginx
-│   └── grafana/provisioning/           # لود خودکار Datasources و ۳ داشبورد تخصصی JSON
+│   ├── promtail/promtail-config.yml    # جمع‌آوری لاگ کانتینرها و پارس JSON لاگ Nginx
+│   └── grafana/provisioning/           # لود خودکار Datasourceها و ۳ داشبورد JSON
 ├── scenarios/                          # ۱۲ سناریوی مستند تزریق خطا و عیب‌یابی SRE
-├── docs/screenshots/                   # تصاویر داشبوردها، Trace Visualizer، هشدارها و CI/CD
-├── docker-compose.yml                  # ارکستراسیون کامل ۱۶ سرویس با شبکه‌های ایزوله و mem_limit
+├── docs/screenshots/                   # تصاویر داشبوردها، بصری‌ساز، تلگرام و CI/CD
+├── docker-compose.yml                  # ارکستراسیون ۱۶ سرویس با شبکه‌های ایزوله و محدودیت رم
 └── .env.example                        # الگوی متغیرهای محیطی بدون رمز و توکن واقعی
 ```
 
 ---
 
-## 💻 راهنمای راه‌اندازی سریع
+## راه‌اندازی سریع
 
 ### ۱. کلون مخزن، ساخت `.env` و تولید کلید SSH
 
@@ -175,12 +175,12 @@ git clone https://github.com/arian-0058/unified-prod-sandbox.git
 cd unified-prod-sandbox
 
 cp .env.example .env
-# در صورت تمایل برای دریافت هشدارهای تلگرام، TELEGRAM_BOT_TOKEN و TELEGRAM_CHAT_ID را در .env وارد کنید.
+# در صورت تمایل برای دریافت هشدارهای تلگرام، مقادیر TELEGRAM_BOT_TOKEN و TELEGRAM_CHAT_ID را در .env وارد کنید.
 
 ssh-keygen -t ed25519 -f ansible/target-node/id_ed25519 -N "" -C "sandbox-ansible-key"
 ```
 
-### ۲. بالا آوردن کل استک با یک دستور
+### ۲. اجرای کل استک
 
 ```bash
 docker compose up -d --build
@@ -193,36 +193,35 @@ docker compose ps
 cd ansible
 export ANSIBLE_CONFIG="$PWD/ansible.cfg"
 
-# روی WSL/Windows کلید را برای رعایت پرمیشن 600 به /tmp کپی کنید:
+# روی WSL یا ویندوز برای رعایت پرمیشن 600، کلید را به /tmp کپی کنید:
 cp target-node/id_ed25519 /tmp/sandbox_ed25519 && chmod 600 /tmp/sandbox_ed25519
 
 ansible all -m ping --private-key /tmp/sandbox_ed25519
 ansible-playbook site.yml --private-key /tmp/sandbox_ed25519
 
-# اجرای دوم برای اثبات Idempotence:
+# اجرای دوم برای بررسی Idempotence (changed=0, failed=0):
 ansible-playbook site.yml --private-key /tmp/sandbox_ed25519
 ```
 
-### ۴. دسترسی به سرویس‌ها و داشبوردها
+### ۴. آدرس سرویس‌ها و داشبوردها
 
-| سرویس | آدرس دسترسی | توضیحات |
+| سرویس | آدرس | توضیحات |
 | :--- | :--- | :--- |
-| **Trace Visualizer** | `http://localhost:8080` | رابط کاربری تعاملی ردیابی درخواست و لاگ زنده Loki |
-| **API اپلیکیشن** | `http://localhost/health` و `http://localhost/api/trace` | اندپوینت سلامت، CRUD و ردیابی |
-| **Grafana** | `http://localhost:3000` | ورود با `admin` / `admin` ← پوشه `Sandbox Observability` |
-| **Prometheus** | `http://localhost:9090/targets` و `http://localhost:9090/alerts` | وضعیت ۷ تارگت و قوانین هشدار |
-| **Alertmanager** | `http://localhost:9093` | مدیریت و وضعیت هشدارهای فعال |
+| **Trace Visualizer** | `http://localhost:8080` | نقشه زنده توپولوژی، ۴ سناریوی تست و لاگ Loki |
+| **API اپلیکیشن** | `http://localhost/health` و `http://localhost/api/trace` | سلامت سرویس، CRUD و ردیابی درخواست |
+| **Grafana** | `http://localhost:3000` | ورود با `admin` / `admin` (پوشه `Sandbox Observability`) |
+| **Prometheus** | `http://localhost:9090/targets` و `http://localhost:9090/alerts` | ۷ تارگت فعال و قوانین هشدار |
+| **Alertmanager** | `http://localhost:9093` | مدیریت هشدارهای فعال |
 | **cAdvisor** | `http://localhost:8081` | مصرف لحظه‌ای منابع کانتینرها |
 
 ---
 
-## 📊 پیش‌نمایش داشبوردها، هشداردهی و CI/CD
+## تصاویر مانیتورینگ، هشداردهی و CI/CD
 
-### ۱. وضعیت تارگت‌های Prometheus
-
+### وضعیت تارگت‌های Prometheus
 ![Prometheus Targets](docs/screenshots/04-prometheus-targets.png)
 
-### ۲. داشبوردهای تخصصی Grafana
+### داشبوردهای Grafana
 
 #### ترافیک و اپلیکیشن
 ![Grafana Traffic and App Dashboard](docs/screenshots/01-dashboard-traffic-app.png)
@@ -230,28 +229,28 @@ ansible-playbook site.yml --private-key /tmp/sandbox_ed25519
 #### سلامت دیتابیس‌ها
 ![Grafana Databases Health Dashboard](docs/screenshots/02-dashboard-databases.png)
 
-#### زیرساخت، کانتینرها و لاگ جامع
+#### زیرساخت، کانتینرها و لاگ‌ها
 ![Grafana Infrastructure and Logs Dashboard](docs/screenshots/03-dashboard-infra-logs.png)
 
-### ۳. هشداردهی زنده تلگرام و پایپ‌لاین سبز GitHub Actions
+### هشدار تلگرام و پایپ‌لاین GitHub Actions
 
 #### هشدار قطعی و بازیابی Redis در تلگرام
 ![Telegram Alerts](docs/screenshots/05-telegram-alerts.png.jpg)
 
-#### پایپ‌لاین ۴ مرحله‌ای GitHub Actions
+#### پایپ‌لاین GitHub Actions
 ![GitHub Actions CI/CD Green](docs/screenshots/06-github-actions-green.png.png)
 
 ---
 
-## 🧪 آزمایشگاه تمرین‌های SRE و Chaos (`scenarios/`)
+## تمرین‌های SRE و Chaos (`scenarios/`)
 
-پوشه `scenarios/` شامل ۱۲ سناریوی واقعی تزریق خطا و تحلیل علت ریشه‌ای است که مستقیماً روی همین بستر قابل اجرا هستند؛ از جمله OOM در Redis، خطای `max_connections` در MariaDB، توقف خاموش Promtail، قفل متادیتا، محدودیت CPU کانتینر و اختلال Workerهای Gunicorn.
+در پوشه `scenarios/` ۱۲ سناریوی واقعی تزریق خطا و تحلیل علت ریشه‌ای قرار دارد که مستقیماً روی همین استک اجرا می‌شوند؛ از جمله OOM در Redis، پر شدن `max_connections` در MariaDB، توقف خاموش Promtail، قفل متادیتا، محدودیت CPU کانتینر و اختلال Workerهای Gunicorn.
 
 ---
 
-## 🛠️ تصمیمات مهندسی و عیب‌یابی
+## نکات مهندسی
 
-* **اجرای سرور لینوکسی واقعی روی WSL بدون ماشین مجازی سنگین:** به‌جای VMهای سنگین ۲ تا ۴ گیگابایتی، از کانتینر مبتنی بر `geerlingguy/docker-ubuntu2204-ansible` با `systemd` و SSH روی پورت `22022` استفاده شد تا مصرف رم زیر ۲۰۰ مگابایت بماند و با پورت‌های رزروشده Hyper-V در ویندوز تداخل ایجاد نشود.
-* **بهینه‌سازی MariaDB برای سیستم‌های ۸ گیگابایت رم:** مقادیر `--innodb-buffer-pool-size=64M` و `--max-connections=50` تنظیم شد تا مصرف رم MariaDB حدود ۸۵ مگابایت باقی بماند.
-* **رعایت الگوی Observer در Trace Visualizer:** سرویس `trace-visualizer` هیچ اتصالی به `backend-net` ندارد و صرفاً از طریق Nginx ترافیک می‌فرستد تا ایزولاسیون امنیتی لایه داده حفظ شود.
-* **تزریق امن متغیرهای تلگرام در Alertmanager:** از الگوی `entrypoint` با `sed` برای جایگزینی `TELEGRAM_BOT_TOKEN` و `TELEGRAM_CHAT_ID` هنگام اجرا استفاده شد تا هیچ توکنی وارد تاریخچه گیت نشود.
+* **اجرای سرور لینوکسی روی WSL بدون VM سنگین:** به‌جای ماشین‌های مجازی ۲ تا ۴ گیگابایتی، از کانتینر `geerlingguy/docker-ubuntu2204-ansible` با `systemd` و SSH روی پورت `22022` استفاده شده است تا مصرف رم زیر ۲۰۰ مگابایت بماند و با پورت‌های رزروشده Hyper V در ویندوز تداخل نکند.
+* **تنظیم MariaDB برای سیستم‌های ۸ گیگابایتی:** با تنظیم `--innodb-buffer-pool-size=64M` و `--max-connections=50` مصرف رم MariaDB حدود ۸۵ مگابایت نگه داشته شده تا کل ۱۶ کانتینر زیر ۱ گیگابایت رم کار کنند.
+* **ایزولاسیون Trace Visualizer:** این سرویس هیچ دسترسی به `backend-net` ندارد و تمام درخواست‌ها را از مسیر Nginx می‌فرستد تا مرز واقعی شبکه‌ها حفظ شود.
+* **نبود توکن در تاریخچه گیت:** برای Alertmanager یک اسکریپت `entrypoint` با `sed` نوشته شده که هنگام اجرا مقادیر `TELEGRAM_BOT_TOKEN` و `TELEGRAM_CHAT_ID` را تزریق می‌کند.
